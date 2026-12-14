@@ -22,6 +22,8 @@ mkdir -p "$AI_FEATURE_STORE_DIR" "$AI_MODEL_DIR"
 
 worker_pid=""
 api_pid=""
+tunnel_pid=""
+tunnel_dir=""
 
 stop_children() {
   trap - EXIT TERM INT
@@ -31,11 +33,20 @@ stop_children() {
   if [[ -n "$api_pid" ]]; then
     kill -TERM "$api_pid" 2>/dev/null || true
   fi
+  if [[ -n "$tunnel_pid" ]]; then
+    kill -TERM "$tunnel_pid" 2>/dev/null || true
+  fi
   if [[ -n "$worker_pid" ]]; then
     wait "$worker_pid" 2>/dev/null || true
   fi
   if [[ -n "$api_pid" ]]; then
     wait "$api_pid" 2>/dev/null || true
+  fi
+  if [[ -n "$tunnel_pid" ]]; then
+    wait "$tunnel_pid" 2>/dev/null || true
+  fi
+  if [[ -n "$tunnel_dir" ]]; then
+    rm -rf -- "$tunnel_dir"
   fi
 }
 
@@ -47,6 +58,29 @@ handle_signal() {
 trap stop_children EXIT
 trap handle_signal TERM INT
 
+if [[ "${AI_REDIS_SSH_ENABLED:-false}" == "true" ]]; then
+  umask 077
+  tunnel_dir=$(mktemp -d /tmp/cobudget-ai-redis.XXXXXX)
+  python -m app.core.redis_tunnel "$tunnel_dir" &
+  tunnel_pid=$!
+  ready=false
+  for attempt in {1..30}; do
+    if ! kill -0 "$tunnel_pid" 2>/dev/null; then
+      echo "Private Redis tunnel exited before readiness" >&2
+      exit 1
+    fi
+    if python -m app.core.redis_tunnel --check >/dev/null 2>&1; then
+      ready=true
+      break
+    fi
+    sleep 0.5
+  done
+  if [[ "$ready" != "true" ]]; then
+    echo "Private Redis tunnel readiness failed" >&2
+    exit 1
+  fi
+fi
+
 python -m worker.worker &
 worker_pid=$!
 
@@ -54,7 +88,11 @@ python -m app.serve &
 api_pid=$!
 
 set +e
-wait -n "$worker_pid" "$api_pid"
+children=("$worker_pid" "$api_pid")
+if [[ -n "$tunnel_pid" ]]; then
+  children+=("$tunnel_pid")
+fi
+wait -n "${children[@]}"
 exit_status=$?
 set -e
 
