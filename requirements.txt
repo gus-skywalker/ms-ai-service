@@ -1,16 +1,1 @@
-fastapi
-uvicorn[standard]
-pydantic
-pydantic-settings
-httpx
-requests
-python-jose[cryptography]
-numpy
-pandas
-scikit-learn
-pyarrow
-redis
-rq
-fakeredis
-prometheus_client
-pytest
+-r requirements-production.lock
