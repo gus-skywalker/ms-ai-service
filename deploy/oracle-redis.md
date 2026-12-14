@@ -5,8 +5,8 @@ Oracle host, reached through a supervised SSH local forward. PostgreSQL and
 MongoDB are not dependencies of this service.
 
 Python and all runtime dependencies are pinned to the versions recorded before
-the migration in `.python-version` and `requirements-production.lock`. Keep the
-lock and model compatibility checks together when updating dependencies.
+the migration in `.python-version` and `requirements.txt`. Keep the
+version pins and model compatibility checks together when updating dependencies.
 
 Production settings are private Railway variables:
 
