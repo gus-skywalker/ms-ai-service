@@ -24,6 +24,21 @@ def test_tunnel_pins_host_and_keeps_identity_private():
         assert 'synthetic\n' not in ' '.join(args)
 
 
+def test_new_server_is_allowed_only_with_matching_pin():
+    with tempfile.TemporaryDirectory() as folder:
+        values={**configuration(),'AI_REDIS_SSH_HOST':'192.0.2.44',
+                'AI_REDIS_SSH_KNOWN_HOSTS':'192.0.2.44 ssh-ed25519 synthetic-new-host-key'}
+        args=connection_options(values,folder)
+        assert args[-1]=='cobudget-ai-tunnel@192.0.2.44'
+        assert 'StrictHostKeyChecking=yes' in args
+
+
+@pytest.mark.parametrize('host',['-oProxyCommand=invalid','user@example.com','example.com;echo invalid','a..b'])
+def test_host_options_and_traversal_are_rejected(host):
+    with tempfile.TemporaryDirectory() as folder:
+        with pytest.raises(RuntimeError):connection_options({**configuration(),'AI_REDIS_SSH_HOST':host},folder)
+
+
 @pytest.mark.parametrize('key,value',[
     ('AI_REDIS_SSH_HOST','untrusted.example'),
     ('AI_REDIS_SSH_USER','root'),

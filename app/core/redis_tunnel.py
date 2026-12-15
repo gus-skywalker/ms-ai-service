@@ -3,13 +3,15 @@ import base64
 import os
 from pathlib import Path
 import sys
+import re
 from urllib.parse import urlsplit
 
 
 def connection_options(environment, directory):
     host=environment.get('AI_REDIS_SSH_HOST','')
     user=environment.get('AI_REDIS_SSH_USER','')
-    if host!='150.136.11.57' or user!='cobudget-ai-tunnel':
+    valid_host=isinstance(host,str) and len(host)<=253 and re.fullmatch(r'[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?',host)
+    if not valid_host or any(not p or len(p)>63 or p.startswith('-') or p.endswith('-') for p in host.split('.')) or user!='cobudget-ai-tunnel':
         raise RuntimeError('Unexpected Redis tunnel endpoint')
     redis=urlsplit(environment['REDIS_URL'])
     if redis.scheme!='redis' or redis.hostname!='127.0.0.1' or redis.port!=16379 or redis.path!='/1' or redis.username!='ai_training':
